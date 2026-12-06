@@ -174,12 +174,59 @@ async function naiveReflection() {
 // ---------------------------------------------------------------------------
 
 // TODO: Schema crítico
+const criticSchema = z.object({
+  missing: z
+    .array(z.string())
+    .describe("Requisitos no cumplidos, citando el numero de cada uno."),
+  isComplete: z
+    .boolean()
+    .describe("true solo si todos los requisitos se cumplen"),
+});
+
+const MAX_ITERATIONS = 3;
 
 async function reflectionWithRubric() {
   console.log("\n═══ C) REFLEXIÓN CON RÚBRICA ═══\n".blue);
   const tracer = createTracer("con-rúbrica-reflexión");
 
-  // TODO:
+  let draft = "";
+  let iteration = 0;
+
+  const { text: firstDraft } = await generateText({
+    model,
+    prompt: TASK,
+    onStepEnd: tracer.onStepFinish,
+  });
+
+  draft = firstDraft;
+
+  while (iteration < MAX_ITERATIONS) {
+    iteration++;
+    console.log(`\n ---- Iteration: ${iteration}\n`.blue);
+
+    const { output: critique } = await generateText({
+      model,
+      output: Output.object({ schema: criticSchema }),
+      prompt:
+        `REQUISITOS: \n` +
+        REQUIREMENTS.map((r, i) => `${i + 1}. ${r}`).join("\n") +
+        `\nTexto a revisar: \n ${draft}`,
+      instructions:
+        "Eres un revisor estricto. Verifica el texto UNO POR UNO contra " +
+        "cada requisito de la lista. No asumas que algo esta cumplido: " +
+        "buscalo literalmente en el texto. Es mejor marcar de mas que de menos.",
+      onStepEnd: tracer.onStepFinish,
+    });
+
+    if (critique.isComplete) {
+      console.log("El revisor no encuentra faltantes.".green);
+      //const score = printAudit(auditBriefing(draft));
+      break;
+    }
+
+    console.log("Faltantes detectados:".yellow);
+    critique.missing.forEach((item) => console.log(`       - ${item}`));
+  }
 
   return { ...tracer.summary() }; // score e iteraciones
 }
@@ -189,15 +236,15 @@ async function reflectionWithRubric() {
 // ---------------------------------------------------------------------------
 
 export async function reflectionMain() {
-  const a = await withoutReflection();
-  const b = await naiveReflection();
-  //   const c = await reflectionWithRubric();
+  //const a = await withoutReflection();
+  //const b = await naiveReflection();
+  const c = await reflectionWithRubric();
 
   console.log("\n═══ COMPARATIVA ═══\n".blue);
   console.table({
-    "Sin reflexión": a,
-    "Reflexión ingenua": b,
-    //     'Reflexión con rúbrica': c,
+    //"Sin reflexión": a,
+    //"Reflexión ingenua": b,
+    "Reflexión con rúbrica": c,
   });
 
   console.log(
