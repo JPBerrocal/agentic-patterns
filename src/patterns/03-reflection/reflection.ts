@@ -220,15 +220,33 @@ async function reflectionWithRubric() {
 
     if (critique.isComplete) {
       console.log("El revisor no encuentra faltantes.".green);
-      //const score = printAudit(auditBriefing(draft));
       break;
     }
 
     console.log("Faltantes detectados:".yellow);
     critique.missing.forEach((item) => console.log(`       - ${item}`));
+
+    //reescribir en caso de problemas encontrados
+    const { text: revised } = await generateText({
+      model,
+      instructions:
+        "Reescribe le briefing corrigiendo UNICAMENTE los puntos señalados. Conserva lo que ya funcionaba. Respeta el limite de 120 palabras.",
+      prompt:
+        `BRIEFING ACTUAL:\n ${draft} \n` +
+        `CORRIGE ESTOS PUNTOS: \n${critique.missing.map((m) => ` -${m}`).join("\n")}\n` +
+        `CONTEXTO:\n${VILLAIN_DOSSIER}`,
+      onStepEnd: tracer.onStepFinish,
+    });
+
+    draft = revised;
   }
 
-  return { ...tracer.summary() }; // score e iteraciones
+  console.log(`\nVersion final (tras ${iteration} iteraciones: )\n`.blue);
+  console.log(draft.green);
+  console.log("\nAuditoria: ".blue);
+  const score = printAudit(auditBriefing(draft));
+
+  return { ...tracer.summary(), score, iterations: iteration }; // score e iteraciones
 }
 
 // ---------------------------------------------------------------------------
