@@ -43,9 +43,23 @@ const REQUIREMENTS = [
   "Indica una contramedida concreta basada en su debilidad",
   "Especifica la última ubicación conocida",
   "Nombra a sus cómplices",
-  "Incluye el monto exacto de la recompensa",
-  'Termina con una línea que empiece por "RIESGO:"',
+  "Incluye el monto exacto de la recompensa, escrito como 250.000 USD",
+  'Termina con una línea que empiece literalmente por "RIESGO:" (sin markdown, viñetas ni negritas)',
 ];
+
+const MAX_WORDS = 120;
+
+/**
+ * Rúbrica completa del revisor: los requisitos MÁS el límite de palabras.
+ * Debe cubrir lo mismo que auditBriefing; si el revisor no conoce un
+ * criterio, nunca podrá marcarlo como incumplido.
+ */
+const RUBRIC = [...REQUIREMENTS, `Máximo ${MAX_WORDS} palabras en total`];
+
+const formatList = (items: string[]) =>
+  items.map((item, i) => `${i + 1}. ${item}`).join("\n");
+
+const countWords = (text: string) => text.trim().split(/\s+/).length;
 
 const TASK =
   "Redacta un briefing operativo para el equipo de captura, de máximo " +
@@ -83,7 +97,7 @@ function auditBriefing(text: string): Check[] {
     { label: "Cómplices", passed: lower.includes("killgrave") },
     { label: "Recompensa", passed: /250[.,]?000/.test(text) },
     { label: "Línea RIESGO:", passed: /^RIESGO:/m.test(text) },
-    { label: "≤ 120 palabras", passed: text.trim().split(/\s+/).length <= 120 },
+    { label: `≤ ${MAX_WORDS} palabras`, passed: countWords(text) <= MAX_WORDS },
   ];
 }
 
@@ -185,6 +199,85 @@ const criticSchema = z.object({
 
 const MAX_ITERATIONS = 3;
 
+/*
+async function reflectionWithRubric() {
+  console.log("\n═══ C) REFLEXIÓN CON RÚBRICA ═══\n".blue);
+  const tracer = createTracer("con-rúbrica-reflexión");
+
+  let draft = "";
+  let iteration = 0;
+
+  const { text: firstDraft } = await generateText({
+    model,
+    prompt: TASK,
+    onStepEnd: tracer.onStepFinish,
+  });
+
+  draft = firstDraft;
+
+  // Cada vuelta empieza con una crítica: así el último borrador reescrito
+  // también pasa por el revisor antes de salir del bucle.
+  while (true) {
+    console.log(`\n ---- Revisión ${iteration + 1}\n`.blue);
+
+    const { output: critique } = await generateText({
+      model,
+      output: Output.object({ schema: criticSchema }),
+      prompt:
+        `REQUISITOS:\n${formatList(RUBRIC)}\n\n` +
+        // Los LLM cuentan palabras fatal: se lo damos ya calculado.
+        `Texto a revisar (${countWords(draft)} palabras):\n${draft}`,
+      instructions:
+        "Eres un revisor estricto. Verifica el texto UNO POR UNO contra " +
+        "cada requisito de la lista. No asumas que algo esta cumplido: " +
+        "buscalo literalmente en el texto. Es mejor marcar de mas que de menos.",
+      onStepEnd: tracer.onStepFinish,
+    });
+
+    // La lista de faltantes manda; el booleano puede contradecirla.
+    if (critique.missing.length === 0) {
+      console.log("El revisor no encuentra faltantes.".green);
+      break;
+    }
+
+    console.log("Faltantes detectados:".yellow);
+    critique.missing.forEach((item) => console.log(`       - ${item}`));
+
+    if (iteration >= MAX_ITERATIONS) {
+      console.log(
+        `Límite de ${MAX_ITERATIONS} reescrituras alcanzado.`.yellow,
+      );
+      break;
+    }
+
+    iteration++;
+
+    //reescribir en caso de problemas encontrados
+    const { text: revised } = await generateText({
+      model,
+      instructions:
+        "Reescribe el briefing corrigiendo los puntos señalados sin romper " +
+        "ninguno de los requisitos que ya se cumplían. Devuelve SOLO el " +
+        "briefing: sin preámbulos, sin comentarios y sin formato markdown.",
+      prompt:
+        `BRIEFING ACTUAL:\n${draft}\n\n` +
+        `CORRIGE ESTOS PUNTOS:\n${critique.missing.map((m) => `- ${m}`).join("\n")}\n\n` +
+        `TODOS LOS REQUISITOS (deben seguir cumpliéndose):\n${formatList(RUBRIC)}\n\n` +
+        `CONTEXTO:\n${VILLAIN_DOSSIER}`,
+      onStepEnd: tracer.onStepFinish,
+    });
+
+    draft = revised;
+  }
+
+  console.log(`\nVersión final (tras ${iteration} reescrituras)\n`.blue);
+  console.log(draft.green);
+  console.log("\nAuditoria: ".blue);
+  const score = printAudit(auditBriefing(draft));
+
+  return { ...tracer.summary(), score, iterations: iteration }; // score e iteraciones
+}
+  */
 async function reflectionWithRubric() {
   console.log("\n═══ C) REFLEXIÓN CON RÚBRICA ═══\n".blue);
   const tracer = createTracer("con-rúbrica-reflexión");
@@ -202,38 +295,43 @@ async function reflectionWithRubric() {
 
   while (iteration < MAX_ITERATIONS) {
     iteration++;
-    console.log(`\n ---- Iteration: ${iteration}\n`.blue);
+    console.log(`\n --- Iteración ${iteration} --- \n`.blue);
 
     const { output: critique } = await generateText({
       model,
       output: Output.object({ schema: criticSchema }),
       prompt:
         `REQUISITOS: \n` +
-        REQUIREMENTS.map((r, i) => `${i + 1}. ${r}`).join("\n") +
-        `\nTexto a revisar: \n ${draft}`,
+        REQUIREMENTS.map((r, i) => `  ${i + 1}. ${r}`).join("\n") +
+        `\n\nTEXTO A REVISAR: \n ${draft}`,
       instructions:
         "Eres un revisor estricto. Verifica el texto UNO POR UNO contra " +
-        "cada requisito de la lista. No asumas que algo esta cumplido: " +
-        "buscalo literalmente en el texto. Es mejor marcar de mas que de menos.",
+        "cada requisito de la lista. No asumas que algo está cumplido: " +
+        "búscalo literalmente en el texto. Es mejor marcar de más que de menos.",
       onStepEnd: tracer.onStepFinish,
     });
 
     if (critique.isComplete) {
-      console.log("El revisor no encuentra faltantes.".green);
+      console.log("   El revisor no encuentra faltantes.".green);
       break;
     }
 
-    console.log("Faltantes detectados:".yellow);
-    critique.missing.forEach((item) => console.log(`       - ${item}`));
+    console.log("   Faltantes detectados: ".yellow);
+    critique.missing.forEach((item) =>
+      console.log(`       - ${JSON.stringify(item)}`),
+    );
 
-    //reescribir en caso de problemas encontrados
+    // Reescribir en caso de problemas encontrados
     const { text: revised } = await generateText({
       model,
       instructions:
-        "Reescribe le briefing corrigiendo UNICAMENTE los puntos señalados. Conserva lo que ya funcionaba. Respeta el limite de 120 palabras.",
+        "Reescribe el briefing corrigiendo ÚNICAMENTE los puntos señalados. " +
+        "Conserva lo que ya funcionaba. Respeta el límite de 120 palabras.",
       prompt:
-        `BRIEFING ACTUAL:\n ${draft} \n` +
-        `CORRIGE ESTOS PUNTOS: \n${critique.missing.map((m) => ` -${m}`).join("\n")}\n` +
+        `BRIEFING ACTUAL:\n${draft}\n\n` +
+        `CORRIGE ESTOS PUNTOS:\n${critique.missing
+          .map((m) => `  - ${JSON.stringify(m)}`)
+          .join("\n")}\n\n` +
         `CONTEXTO:\n${VILLAIN_DOSSIER}`,
       onStepEnd: tracer.onStepFinish,
     });
@@ -241,9 +339,9 @@ async function reflectionWithRubric() {
     draft = revised;
   }
 
-  console.log(`\nVersion final (tras ${iteration} iteraciones: )\n`.blue);
+  console.log(`\n Versión final (tras ${iteration} iteraciones): `.blue);
   console.log(draft.green);
-  console.log("\nAuditoria: ".blue);
+  console.log("\n Auditoría: ".blue);
   const score = printAudit(auditBriefing(draft));
 
   return { ...tracer.summary(), score, iterations: iteration }; // score e iteraciones
