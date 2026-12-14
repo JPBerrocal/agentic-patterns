@@ -1,11 +1,14 @@
 import "./helpers/string-colors.js";
+/*
 import {
   getMessageFromModel,
   getMessageFromModelFailSafe,
 } from "./actions/get-message-model.js";
-import { toolUseMain } from "./patterns/01-tool-use/tool-use.js";
-import { planningMain } from "./patterns/02-planning/planning.js";
-import { reflectionMain } from "./patterns/03-reflection/reflection.js";
+*/
+//import { toolUseMain } from "./patterns/01-tool-use/tool-use.js";
+//import { planningMain } from "./patterns/02-planning/planning.js";
+//import { reflectionMain } from "./patterns/03-reflection/reflection.js";
+import { reActSimpleMain } from "./patterns/04-react/react-loop.js";
 
 console.clear();
 
@@ -13,4 +16,5 @@ console.clear();
 //await getMessageFromModelFailSafe();
 //await toolUseMain();
 //await planningMain();
-await reflectionMain();
+//await reflectionMain();
+await reActSimpleMain();
