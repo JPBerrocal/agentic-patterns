@@ -47,3 +47,26 @@ pnpm install
 ```
 
 Esto modificará tu `package.json` con las versiones más recientes.
+
+### Precargar los modelos sin hacer consultas
+
+```
+Opcional: precargar gemma4:12b en VRAM sin hacer una pregunta
+
+Como el servicio tiene OLLAMA_MAX_LOADED_MODELS=1 y OLLAMA_KEEP_ALIVE=10m, el modelo se carga automáticamente en la primera petición y se descarga tras 10 minutos inactivo. Si quieres dejarlo precargado en memoria antes de enviar consultas:
+
+  curl -s http://127.0.0.1:11434/api/generate -d '{
+    "model": "gemma4:12b",
+    "keep_alive": "10m"
+  }'
+```
+
+### Verificación y descarga de VRAM
+
+ollama ps # confirma que gemma4:12b está cargado (100% GPU)
+ollama-agent unload # libera VRAM sin detener el servicio (o: ollama stop gemma4:12b)
+sudo systemctl stop ollama # detiene el servicio por completo3. Verificación y descarga de VRAM
+
+    ollama ps                  # confirma que gemma4:12b está cargado (100% GPU)
+    ollama-agent unload        # libera VRAM sin detener el servicio (o: ollama stop gemma4:12b)
+    sudo systemctl stop ollama # detiene el servicio por completo
