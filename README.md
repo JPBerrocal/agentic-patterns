@@ -70,5 +70,3 @@ sudo systemctl stop ollama # detiene el servicio por completo3. Verificación y 
     ollama ps                  # confirma que gemma4:12b está cargado (100% GPU)
     ollama-agent unload        # libera VRAM sin detener el servicio (o: ollama stop gemma4:12b)
     sudo systemctl stop ollama # detiene el servicio por completo
-
-commit de testing
