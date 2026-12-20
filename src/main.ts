@@ -9,6 +9,7 @@ import {
 //import { planningMain } from "./patterns/02-planning/planning.js";
 //import { reflectionMain } from "./patterns/03-reflection/reflection.js";
 import { reActSimpleMain } from "./patterns/04-react/react-loop.js";
+import { reActWeatherMain } from "./patterns/04-react/react-tarea.js";
 
 console.clear();
 
@@ -17,4 +18,5 @@ console.clear();
 //await toolUseMain();
 //await planningMain();
 //await reflectionMain();
-await reActSimpleMain();
+//await reActSimpleMain();
+await reActWeatherMain();
